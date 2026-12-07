@@ -18,7 +18,7 @@
   },
   "dependencies": {
     "@react-three/cannon": "^6.6.0",
-    "@react-three/drei": "^10.7.7",
+    "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.4.2",
     "@turn-based-mcp/shared": "file:../shared",
     "clsx": "^2.1.0",
