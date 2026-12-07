@@ -1,4 +1,4 @@
-import type { RPSGameState, RPSChoice, Difficulty } from '@turn-based-mcp/shared'
+import type { RPSGameState, RPSChoice, Difficulty, GameAI } from '@turn-based-mcp/shared'
 import { RockPaperScissorsGame } from '@turn-based-mcp/shared'
 
 export type Strategy = 'random' | 'adaptive' | 'pattern'
@@ -18,9 +18,17 @@ export type Strategy = 'random' | 'adaptive' | 'pattern'
  * const analysis = ai.analyzeGameState(gameState);
  * ```
  */
-export class RockPaperScissorsAI {
+export class RockPaperScissorsAI implements GameAI<RPSGameState, RPSChoice> {
   private game = new RockPaperScissorsGame()
   private opponentHistory: RPSChoice[] = []
+
+  /**
+   * Strategy-interface entry point (GameAI). Delegates to {@link makeChoice}
+   * so existing callers of makeChoice keep working unchanged.
+   */
+  async decide(gameState: RPSGameState, difficulty: Difficulty = 'medium'): Promise<RPSChoice> {
+    return this.makeChoice(gameState, difficulty)
+  }
 
   /**
    * Makes an AI choice based on the specified difficulty level

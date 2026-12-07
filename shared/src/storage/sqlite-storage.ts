@@ -200,114 +200,118 @@ async function getAllRows(sql: string, params: any[] = []): Promise<any[]> {
   }
 }
 
-// Tic-tac-toe game operations
-export async function getTicTacToeGame(gameId: string): Promise<GameSession<TicTacToeGameState> | undefined> {
-  try {
-    const row = await getRow('SELECT game_session FROM tic_tac_toe_games WHERE id = ?', [gameId])
-    if (row) {
-      return JSON.parse(row.game_session)
-    }
-    return undefined
-  } catch (error) {
-    if (process.env.NODE_ENV !== 'test') {
-      console.error('Error getting tic-tac-toe game:', error)
-    }
-    return undefined
+// Generic persistence contract for a single game type's sessions.
+// Replaces the pair of hand-written get/set/getAll/delete functions that used
+// to be duplicated per game type (see Section 2.1 of the coursework report:
+// duplicated storage methods as a reengineering finding).
+export interface GameRepository<T> {
+  get(gameId: string): Promise<T | undefined>;
+  set(gameId: string, gameSession: T): Promise<void>;
+  getAll(): Promise<T[]>;
+  delete(gameId: string): Promise<boolean>;
+}
+
+// Factory producing a table-backed repository. The table name is an internal
+// constant (never user input), so simple string interpolation is safe here.
+function createSqliteGameRepository<T>(tableName: string, entityLabel: string): GameRepository<T> {
+  return {
+    async get(gameId: string): Promise<T | undefined> {
+      try {
+        const row = await getRow(`SELECT game_session FROM ${tableName} WHERE id = ?`, [gameId])
+        if (row) {
+          return JSON.parse(row.game_session)
+        }
+        return undefined
+      } catch (error) {
+        if (process.env.NODE_ENV !== 'test') {
+          console.error(`Error getting ${entityLabel}:`, error)
+        }
+        return undefined
+      }
+    },
+
+    async set(gameId: string, gameSession: T): Promise<void> {
+      try {
+        const gameSessionJson = JSON.stringify(gameSession)
+        await runQuery(`
+          INSERT OR REPLACE INTO ${tableName} (id, game_session, updated_at)
+          VALUES (?, ?, CURRENT_TIMESTAMP)
+        `, [gameId, gameSessionJson])
+      } catch (error) {
+        if (process.env.NODE_ENV !== 'test') {
+          console.error(`Error setting ${entityLabel}:`, error)
+        }
+        throw error
+      }
+    },
+
+    async getAll(): Promise<T[]> {
+      try {
+        const rows = await getAllRows(`SELECT game_session FROM ${tableName} ORDER BY updated_at DESC`)
+        return rows.map(row => JSON.parse(row.game_session))
+      } catch (error) {
+        if (process.env.NODE_ENV !== 'test') {
+          console.error(`Error getting all ${entityLabel}:`, error)
+        }
+        return []
+      }
+    },
+
+    async delete(gameId: string): Promise<boolean> {
+      try {
+        const result = await runQuery(`DELETE FROM ${tableName} WHERE id = ?`, [gameId])
+        return result.changes > 0
+      } catch (error) {
+        if (process.env.NODE_ENV !== 'test') {
+          console.error(`Error deleting ${entityLabel}:`, error)
+        }
+        return false
+      }
+    },
   }
+}
+
+const ticTacToeRepository = createSqliteGameRepository<GameSession<TicTacToeGameState>>(
+  'tic_tac_toe_games', 'tic-tac-toe game'
+)
+const rpsRepository = createSqliteGameRepository<GameSession<RPSGameState>>(
+  'rps_games', 'RPS game'
+)
+
+// Thin named exports kept for backward compatibility with existing callers
+// (web app, mcp-server) and with the public API asserted by the test suite.
+// Only the internals above were deduplicated; the external contract of this
+// module is unchanged.
+export async function getTicTacToeGame(gameId: string): Promise<GameSession<TicTacToeGameState> | undefined> {
+  return ticTacToeRepository.get(gameId)
 }
 
 export async function setTicTacToeGame(gameId: string, gameSession: GameSession<TicTacToeGameState>): Promise<void> {
-  try {
-    const gameSessionJson = JSON.stringify(gameSession)
-    await runQuery(`
-      INSERT OR REPLACE INTO tic_tac_toe_games (id, game_session, updated_at)
-      VALUES (?, ?, CURRENT_TIMESTAMP)
-    `, [gameId, gameSessionJson])
-  } catch (error) {
-    if (process.env.NODE_ENV !== 'test') {
-      console.error('Error setting tic-tac-toe game:', error)
-    }
-    throw error
-  }
+  return ticTacToeRepository.set(gameId, gameSession)
 }
 
 export async function getAllTicTacToeGames(): Promise<GameSession<TicTacToeGameState>[]> {
-  try {
-    const rows = await getAllRows('SELECT game_session FROM tic_tac_toe_games ORDER BY updated_at DESC')
-    return rows.map(row => JSON.parse(row.game_session))
-  } catch (error) {
-    if (process.env.NODE_ENV !== 'test') {
-      console.error('Error getting all tic-tac-toe games:', error)
-    }
-    return []
-  }
+  return ticTacToeRepository.getAll()
 }
 
 export async function deleteTicTacToeGame(gameId: string): Promise<boolean> {
-  try {
-    const result = await runQuery('DELETE FROM tic_tac_toe_games WHERE id = ?', [gameId])
-    return result.changes > 0
-  } catch (error) {
-    if (process.env.NODE_ENV !== 'test') {
-      console.error('Error deleting tic-tac-toe game:', error)
-    }
-    return false
-  }
+  return ticTacToeRepository.delete(gameId)
 }
 
-// Rock-paper-scissors game operations
 export async function getRPSGame(gameId: string): Promise<GameSession<RPSGameState> | undefined> {
-  try {
-    const row = await getRow('SELECT game_session FROM rps_games WHERE id = ?', [gameId])
-    if (row) {
-      return JSON.parse(row.game_session)
-    }
-    return undefined
-  } catch (error) {
-    if (process.env.NODE_ENV !== 'test') {
-      console.error('Error getting RPS game:', error)
-    }
-    return undefined
-  }
+  return rpsRepository.get(gameId)
 }
 
 export async function setRPSGame(gameId: string, gameSession: GameSession<RPSGameState>): Promise<void> {
-  try {
-    const gameSessionJson = JSON.stringify(gameSession)
-    await runQuery(`
-      INSERT OR REPLACE INTO rps_games (id, game_session, updated_at)
-      VALUES (?, ?, CURRENT_TIMESTAMP)
-    `, [gameId, gameSessionJson])
-  } catch (error) {
-    if (process.env.NODE_ENV !== 'test') {
-      console.error('Error setting RPS game:', error)
-    }
-    throw error
-  }
+  return rpsRepository.set(gameId, gameSession)
 }
 
 export async function getAllRPSGames(): Promise<GameSession<RPSGameState>[]> {
-  try {
-    const rows = await getAllRows('SELECT game_session FROM rps_games ORDER BY updated_at DESC')
-    return rows.map(row => JSON.parse(row.game_session))
-  } catch (error) {
-    if (process.env.NODE_ENV !== 'test') {
-      console.error('Error getting all RPS games:', error)
-    }
-    return []
-  }
+  return rpsRepository.getAll()
 }
 
 export async function deleteRPSGame(gameId: string): Promise<boolean> {
-  try {
-    const result = await runQuery('DELETE FROM rps_games WHERE id = ?', [gameId])
-    return result.changes > 0
-  } catch (error) {
-    if (process.env.NODE_ENV !== 'test') {
-      console.error('Error deleting RPS game:', error)
-    }
-    return false
-  }
+  return rpsRepository.delete(gameId)
 }
 
 /**

@@ -147,75 +147,89 @@ export interface ServerWithElicit {
   elicitInput: (args: { message: string; requestedSchema: unknown; [k: string]: unknown }) => Promise<{ action: 'accept' | 'decline' | 'cancel'; content?: Record<string, unknown> }>
 }
 
-export async function handleToolCall(name: string, args: Record<string, unknown>, server?: ServerWithElicit): Promise<unknown> {
-    switch (name) {
-      case 'play_game': {
-        const { gameId: playGameId, gameType: playGameType } = args as { gameId?: string; gameType?: string }
-        if (!playGameId) {
-          throw new Error('gameId is required')
-        }
-        if (!playGameType) {
-          throw new Error('gameType is required')
-        }
-        if (!isSupportedGameType(playGameType)) {
-          throw new Error(`Unsupported game type: ${playGameType}`)
-        }
-        return await playGame(playGameType, playGameId)
-      }
-      case 'analyze_game': {
-        const { gameId: analyzeGameId, gameType: analyzeGameType } = args as { gameId?: string; gameType?: string }
-        if (!analyzeGameId) {
-          throw new Error('gameId is required')
-        }
-        if (!analyzeGameType) {
-          throw new Error('gameType is required')
-        }
-        return await analyzeGame(analyzeGameType, analyzeGameId)
-      }
-      case 'wait_for_player_move': {
-        const { 
-          gameId: waitGameId, 
-          gameType: waitGameType, 
-          timeoutSeconds = 15, 
-          pollInterval = 3 
-        } = args as { gameId?: string; gameType?: string; timeoutSeconds?: number; pollInterval?: number }
-        if (!waitGameId) {
-          throw new Error('gameId is required')
-        }
-        if (!waitGameType) {
-          throw new Error('gameType is required')
-        }
-        return await waitForPlayerMove(waitGameType, waitGameId, timeoutSeconds, pollInterval)
-      }
-      case 'create_game': {
-        const { gameType: genericGameType, gameId: genericGameId } = args as { gameType?: string; gameId?: string }
-        if (!genericGameType) {
-          throw new Error('gameType is required')
-        }
-        if (!isSupportedGameType(genericGameType)) {
-          throw new Error(`Unsupported game type: ${genericGameType}`)
-        }
-        return await createGameWithElicitation(genericGameType, genericGameId, server, args)
-      }
-      case 'make_player_move': {
-        const { gameId, gameType, move } = args as { gameId?: string; gameType?: string; move?: Record<string, unknown> }
-        if (!gameId) {
-          throw new Error('gameId is required')
-        }
-        if (!gameType) {
-          throw new Error('gameType is required')
-        }
-        if (!isSupportedGameType(gameType)) {
-          throw new Error(`Unsupported game type: ${gameType}`)
-        }
-        if (!move) {
-          throw new Error('move is required')
-        }
-        return await makePlayerMove(gameType, gameId, move)
-      }
-      default:
-        throw new Error(`Unknown tool: ${name}`)
+// One handler per tool name. Replaces a single switch statement that grew a
+// new case for every tool: dispatch now reads as data (a lookup), and adding
+// a tool means adding an entry here instead of editing a shared branch
+// (Open/Closed-friendly, see Section 2.2 of the coursework report).
+type ToolHandler = (args: Record<string, unknown>, server?: ServerWithElicit) => Promise<unknown>
+
+const toolHandlersByName: Record<string, ToolHandler> = {
+  async play_game(args) {
+    const { gameId: playGameId, gameType: playGameType } = args as { gameId?: string; gameType?: string }
+    if (!playGameId) {
+      throw new Error('gameId is required')
     }
+    if (!playGameType) {
+      throw new Error('gameType is required')
+    }
+    if (!isSupportedGameType(playGameType)) {
+      throw new Error(`Unsupported game type: ${playGameType}`)
+    }
+    return await playGame(playGameType, playGameId)
+  },
+
+  async analyze_game(args) {
+    const { gameId: analyzeGameId, gameType: analyzeGameType } = args as { gameId?: string; gameType?: string }
+    if (!analyzeGameId) {
+      throw new Error('gameId is required')
+    }
+    if (!analyzeGameType) {
+      throw new Error('gameType is required')
+    }
+    return await analyzeGame(analyzeGameType, analyzeGameId)
+  },
+
+  async wait_for_player_move(args) {
+    const {
+      gameId: waitGameId,
+      gameType: waitGameType,
+      timeoutSeconds = 15,
+      pollInterval = 3
+    } = args as { gameId?: string; gameType?: string; timeoutSeconds?: number; pollInterval?: number }
+    if (!waitGameId) {
+      throw new Error('gameId is required')
+    }
+    if (!waitGameType) {
+      throw new Error('gameType is required')
+    }
+    return await waitForPlayerMove(waitGameType, waitGameId, timeoutSeconds, pollInterval)
+  },
+
+  async create_game(args, server) {
+    const { gameType: genericGameType, gameId: genericGameId } = args as { gameType?: string; gameId?: string }
+    if (!genericGameType) {
+      throw new Error('gameType is required')
+    }
+    if (!isSupportedGameType(genericGameType)) {
+      throw new Error(`Unsupported game type: ${genericGameType}`)
+    }
+    return await createGameWithElicitation(genericGameType, genericGameId, server, args)
+  },
+
+  async make_player_move(args) {
+    const { gameId, gameType, move } = args as { gameId?: string; gameType?: string; move?: Record<string, unknown> }
+    if (!gameId) {
+      throw new Error('gameId is required')
+    }
+    if (!gameType) {
+      throw new Error('gameType is required')
+    }
+    if (!isSupportedGameType(gameType)) {
+      throw new Error(`Unsupported game type: ${gameType}`)
+    }
+    if (!move) {
+      throw new Error('move is required')
+    }
+    return await makePlayerMove(gameType, gameId, move)
+  },
+}
+
+export async function handleToolCall(name: string, args: Record<string, unknown>, server?: ServerWithElicit): Promise<unknown> {
+  const handler = toolHandlersByName[name]
+  if (!handler) {
+    throw new Error(`Unknown tool: ${name}`)
+  }
+  return handler(args, server)
 }
 
 /**

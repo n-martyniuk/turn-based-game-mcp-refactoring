@@ -1,4 +1,4 @@
-import type { TicTacToeGameState, TicTacToeMove, Difficulty, PlayerId } from '@turn-based-mcp/shared'
+import type { TicTacToeGameState, TicTacToeMove, Difficulty, PlayerId, GameAI } from '@turn-based-mcp/shared'
 import { TicTacToeGame } from '@turn-based-mcp/shared'
 
 /**
@@ -16,17 +16,25 @@ import { TicTacToeGame } from '@turn-based-mcp/shared'
  * const analysis = ai.analyzeGameState(gameState);
  * ```
  */
-export class TicTacToeAI {
+export class TicTacToeAI implements GameAI<TicTacToeGameState, TicTacToeMove> {
   private game = new TicTacToeGame()
 
   /**
+   * Strategy-interface entry point (GameAI). Delegates to {@link makeMove}
+   * so existing callers of makeMove keep working unchanged.
+   */
+  async decide(gameState: TicTacToeGameState, difficulty: Difficulty = 'medium'): Promise<TicTacToeMove> {
+    return this.makeMove(gameState, difficulty)
+  }
+
+  /**
    * Makes an AI move based on the specified difficulty level
-   * 
+   *
    * @param gameState - Current game state
    * @param difficulty - AI difficulty level ('easy' | 'medium' | 'hard')
    * @returns Promise resolving to the chosen move
    * @throws Error if no valid moves are available
-   * 
+   *
    * @description
    * - Easy: Selects a random valid move
    * - Medium: Uses strategic heuristics (win > block > center > corners > random)

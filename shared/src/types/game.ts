@@ -39,6 +39,14 @@ export interface Game<TGameState extends BaseGameState, TMove> {
   getInitialState(players: Player[], options?: Record<string, unknown>): TGameState;
 }
 
+// Common strategy interface that every game-specific AI opponent must implement.
+// Introduced during reengineering so that callers (tool handlers, future games)
+// depend on a single abstraction instead of per-game AI classes with
+// differently named entry points (makeMove, makeChoice, ...).
+export interface GameAI<TGameState extends BaseGameState, TMove> {
+  decide(gameState: TGameState, difficulty: Difficulty): Promise<TMove>;
+}
+
 // Generic game session for API communication
 export interface GameSession<TGameState extends BaseGameState = BaseGameState> {
   gameState: TGameState;
