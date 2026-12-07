@@ -1,0 +1,49 @@
+{
+  "name": "@turn-based-mcp/shared",
+  "version": "1.0.0",
+  "description": "Shared types and game logic for turn-based games",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+  "import": "./dist/index.js",
+  "types": "./dist/index.d.ts"
+    },
+    "./testing": {
+  "import": "./dist/testing/index.js",
+  "types": "./dist/testing/index.d.ts"
+    },
+    "./constants": {
+  "import": "./dist/constants/index.js",
+  "types": "./dist/constants/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc && fix-esm-import-path dist",
+    "dev": "tsc --watch",
+    "clean": "rm -rf dist",
+    "type-check": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "test:ui": "vitest --ui",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@jest/types": "30.2.0",
+    "@types/jest": "^30.0.0",
+    "@vitest/coverage-v8": "^4.0.15",
+    "@vitest/ui": "^4.0.15",
+    "eslint": "^9.39.1",
+    "fix-esm-import-path": "^1.10.3",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.48.1",
+    "vitest": "^4.0.15"
+  },
+  "dependencies": {
+    "sqlite3": "^5.1.7"
+  }
+}
